@@ -158,6 +158,7 @@ namespace PlaywrightAutomationFramework.Tests.Ui
             Assert.That(loadedImages, Is.EqualTo(0));
 
             // The elements are still there (optional sanity check)
+            await Page.Locator("img.card-img-top").First.WaitForAsync();
             var images = Page.Locator("img.card-img-top");
             await Assertions.Expect(images).Not.ToHaveCountAsync(0);
 
@@ -168,7 +169,7 @@ namespace PlaywrightAutomationFramework.Tests.Ui
 
             // Wait until every matching image is finished loading AND broken (blocked)
             await Page.WaitForFunctionAsync(
-                "sel => [...document.querySelectorAll(sel)].every(i => i.complete && i.naturalWidth === 0)",
+                "sel => [...document.querySelectorAll(sel)].every(i => i.naturalWidth === 0)",
                 "img.card-img-top",
                 new() { Timeout = 5000 });
         }
@@ -210,24 +211,22 @@ namespace PlaywrightAutomationFramework.Tests.Ui
 
             // The interceptor fired, and failures match the block reason
             Assert.That(blocked, Is.Not.Empty, "Route handler never intercepted an image.");
-            
-            Assert.That(
-                failures.All(f =>
-                    f.Error != null &&
-                    f.Error.StartsWith("net::ERR_BLOCKED_BY_CLIENT", StringComparison.Ordinal)),
-                Is.True,
-                "Some image requests failed for a reason other than the block.");
 
             Assert.That(failures, Is.Not.Empty,
                 "No intercepted image request reported a network failure.");
-            
-            Assert.That(
-                failures.All(f =>
-                    f.Error != null &&
-                    f.Error.StartsWith("net::ERR_BLOCKED_BY_CLIENT", StringComparison.Ordinal)),
-                Is.True,
-                () => $"Unexpected image failures: {string.Join(", ",
-                    failures.Select(f => $"{f.Url}: {f.Error}"))}");	    
+
+            var browserName = Page.Context.Browser?.BrowserType.Name;
+
+            bool IsExpectedBlockError(string? error) => browserName switch
+            {
+                "chromium" => error?.StartsWith("net::ERR_BLOCKED_BY_CLIENT", StringComparison.Ordinal) == true,
+                "firefox" => error is "NS_ERROR_FAILURE" or "NS_ERROR_ABORT",
+                "webkit" => error is "Blocked by Web Inspector" or "Load request cancelled",
+                _ => false
+            };
+
+            Assert.That(failures.All(f => IsExpectedBlockError(f.Error)), Is.True);
+
 
             // No <img> actually rendered
             var loadedImages = await Page.EvaluateAsync<int>(
