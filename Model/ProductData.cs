@@ -1,6 +1,4 @@
-﻿using static PlaywrightAutomationFramework.Tests.Ui.TestingPlaywrightAPICapabilities;
-
-namespace PlaywrightAutomationFramework.Model
+﻿namespace PlaywrightAutomationFramework.Model
 {
     public class ProductData
     {
@@ -14,7 +12,7 @@ namespace PlaywrightAutomationFramework.Model
         public string in_stock { get; set; } = string.Empty;
         public string is_eco_friendly { get; set; } = string.Empty;
         public string product_image { get; set; } = string.Empty;
-        public BrandItem category { get; set; }
-        public BrandData brand { get; set; }
+        public required BrandItem category { get; set; }
+        public required BrandData brand { get; set; }
     }
 }
