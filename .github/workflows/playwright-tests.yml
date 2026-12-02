@@ -33,7 +33,7 @@ jobs:
 
       # 4. Install Playwright browsers (Chromium, Firefox, WebKit) and their system dependencies
       - name: Install Playwright browsers
-        run: pwsh bin/Debug/net8.0/playwright.ps1 install --with-deps
+        run: pwsh bin/Debug/net10.0/playwright.ps1 install --with-deps
 
       # 5. Run all UI (x3 browsers) and API tests, saving a results file.
       #    xvfb-run gives the runner a virtual display, so headed browsers
