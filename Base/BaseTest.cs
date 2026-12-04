@@ -154,43 +154,79 @@ public abstract class BaseTest
 
         if (testFailed && ShouldTakeScreenshot())
         {
-            var path = GetArtifactPath("screenshots", $"{testName}.png");
-            await Page.ScreenshotAsync(new PageScreenshotOptions { Path = path, FullPage = true });
-            TestContext.AddTestAttachment(path);
+            try
+            {
+                var path = GetArtifactPath("screenshots", $"{testName}.png");
+                await Page.ScreenshotAsync(new PageScreenshotOptions { Path = path, FullPage = true });
+                TestContext.AddTestAttachment(path);
+            }
+            catch (Exception exception)
+            {
+                TestContext.Progress.WriteLine($"Screenshot capture failed: {exception}");
+            }
         }
 
         if (ShouldTrace())
         {
-            var keepTrace = !IsRetainOnFailure(Settings.ReportingSettings.TraceMode) || testFailed;
-            if (keepTrace)
+            try
             {
-                var path = GetArtifactPath("traces", $"{testName}.zip");
-                await Context.Tracing.StopAsync(new TracingStopOptions { Path = path });
-                TestContext.AddTestAttachment(path);
+                var keepTrace = !IsRetainOnFailure(Settings.ReportingSettings.TraceMode) || testFailed;
+                if (keepTrace)
+                {
+                    var path = GetArtifactPath("traces", $"{testName}.zip");
+                    await Context.Tracing.StopAsync(new TracingStopOptions { Path = path });
+                    TestContext.AddTestAttachment(path);
+                }
+                else
+                {
+                    await Context.Tracing.StopAsync();
+                }
             }
-            else
+            catch (Exception exception)
             {
-                await Context.Tracing.StopAsync();
+                TestContext.Progress.WriteLine($"Trace export failed: {exception}");
             }
         }
 
-        // Video is finalized once the page/context close; capture the path first if we need
-        // to discard it for passing tests under "RetainOnFailure".
-        var videoPath = ShouldRecordVideo() ? await TryGetVideoPathAsync() : null;
+        string? videoPath = null;
+        try
+        {
+            // Video is finalized once the page/context close; capture the path first if we need
+            // to discard it for passing tests under "RetainOnFailure".
+            videoPath = ShouldRecordVideo() ? await TryGetVideoPathAsync() : null;
+        }
+        catch (Exception exception)
+        {
+            TestContext.Progress.WriteLine($"Video path retrieval failed: {exception}");
+        }
 
-        await Page.CloseAsync();
-        await Context.CloseAsync();
+        try
+        {
+            await Page.CloseAsync();
+            await Context.CloseAsync();
+        }
+        catch (Exception exception)
+        {
+            TestContext.Progress.WriteLine($"Browser cleanup failed: {exception}");
+        }
 
         if (videoPath is not null)
         {
-            var discardVideo = IsRetainOnFailure(Settings.ReportingSettings.RecordVideo) && !testFailed;
-            if (discardVideo && File.Exists(videoPath))
+            try
             {
-                File.Delete(videoPath);
+                var discardVideo = IsRetainOnFailure(Settings.ReportingSettings.RecordVideo) && !testFailed;
+                if (discardVideo && File.Exists(videoPath))
+                {
+                    File.Delete(videoPath);
+                }
+                else if (File.Exists(videoPath))
+                {
+                    TestContext.AddTestAttachment(videoPath);
+                }
             }
-            else if (File.Exists(videoPath))
+            catch (Exception exception)
             {
-                TestContext.AddTestAttachment(videoPath);
+                TestContext.Progress.WriteLine($"Video artifact handling failed: {exception}");
             }
         }
     }

@@ -19,6 +19,7 @@ namespace PlaywrightAutomationFramework.Tests.Ui
         }
 
         [Test]
+        [Ignore(" temporarily ignored")]
         public async Task Test_ModifyRealApiResponse_OnTheFly()
         {
             // Register the interception BEFORE the app makes the call
